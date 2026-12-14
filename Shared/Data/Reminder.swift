@@ -146,7 +146,34 @@ extension Reminder {
       countDownDays: 50,
       notes: "Think different",
       priority: 7
+    ),
+    Reminder(
+      title: "Anna Schmidt's Birthday",
+      dueDate: startOfDay(inDays: 0),
+      countDownDays: 0,
+      reminderType: .birthday
+    ),
+    Reminder(
+      title: "Lukas Weber's Birthday",
+      dueDate: startOfDay(inDays: 0),
+      countDownDays: 0,
+      reminderType: .birthday
+    ),
+    Reminder(
+      title: "Team offsite planning",
+      dueDate: startOfDay(inDays: 5, hour: 10),
+      dueDateHasTime: true,
+      countDownDays: 5,
+      notes: "Bring the roadmap draft",
+      location: "Conference Room B",
+      reminderType: .calendar
     )
   ]
+
+  private static func startOfDay(inDays days: Int, hour: Int = 0) -> Date {
+    let calendar = Calendar.current
+    let day = calendar.date(byAdding: .day, value: days, to: calendar.startOfDay(for: Date())) ?? Date()
+    return calendar.date(byAdding: .hour, value: hour, to: day) ?? day
+  }
 }
 // swiftlint:enable no_magic_numbers
