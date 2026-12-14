@@ -28,8 +28,8 @@ ICON_Y=180
 TITLE_BAR_H=28
 
 WORK="$(mktemp -d)"
-trap 'hdiutil detach "$MOUNT" -quiet 2>/dev/null || true; rm -rf "$WORK"' EXIT
-MOUNT="$WORK/mount"
+MOUNT=""
+trap '[ -n "$MOUNT" ] && hdiutil detach "$MOUNT" -quiet 2>/dev/null || true; rm -rf "$WORK"' EXIT
 
 echo "› rendering background"
 python3 "$SCRIPT_DIR/make_dmg_background.py" "$WORK"
@@ -44,14 +44,20 @@ cp "$WORK/background.tiff" "$STAGE/.background/background.tiff"
 
 echo "› creating writable image"
 hdiutil create -quiet -volname "$VOL_NAME" -srcfolder "$STAGE" -fs HFS+ -format UDRW -ov "$WORK/rw.dmg"
-mkdir -p "$MOUNT"
-hdiutil attach -quiet -readwrite -noverify -noautoopen -mountpoint "$MOUNT" "$WORK/rw.dmg"
+# Finder only stores the background alias for volumes mounted under /Volumes,
+# so mount normally (not via -mountpoint into a temp dir)
+if [ -d "/Volumes/$VOL_NAME" ]; then
+  echo "error: /Volumes/$VOL_NAME already exists, eject it first" >&2
+  exit 1
+fi
+MOUNT="$(hdiutil attach -readwrite -noverify -noautoopen "$WORK/rw.dmg" | awk -F'\t' '/\/Volumes\//{print $NF}' | tail -1)"
+[ -d "$MOUNT" ] || { echo "error: could not mount writable image" >&2; exit 1; }
 
 echo "› laying out Finder window"
-# Finder only knows volumes under /Volumes by name, so address the mounted disk via its POSIX path
+layout_window() {
 osascript <<EOF
 tell application "Finder"
-  set dmgFolder to (POSIX file "$MOUNT" as alias)
+  set dmgFolder to disk "$(basename "$MOUNT")"
   open dmgFolder
   set theWindow to container window of dmgFolder
   set current view of theWindow to icon view
@@ -66,10 +72,27 @@ tell application "Finder"
   set position of item "$APP_NAME.app" of dmgFolder to {$APP_X, $ICON_Y}
   set position of item "Applications" of dmgFolder to {$APPS_X, $ICON_Y}
   update dmgFolder without registering applications
-  delay 1
+  delay 2
   close theWindow
 end tell
 EOF
+}
+has_background() {
+  [ -f "$MOUNT/.DS_Store" ] && grep -q backgroundImageAlias "$MOUNT/.DS_Store"
+}
+# Finder sometimes silently drops the background (e.g. right after the mount),
+# so give it a moment, then verify the alias made it into .DS_Store and retry if not
+sleep 2
+for attempt in 1 2 3 4 5; do
+  layout_window
+  sleep 3
+  has_background && break
+  echo "  background not stored yet, retrying ($attempt)"
+done
+has_background || { echo "error: Finder did not store the background picture" >&2; exit 1; }
+# Finder rewrites .DS_Store without the background when the volume is ejected,
+# so keep the good copy and restore it later on a mount Finder doesn't see
+cp "$MOUNT/.DS_Store" "$WORK/DS_Store"
 
 # use the app icon as the volume icon
 if ICON_FILE="$(defaults read "$APP/Contents/Info.plist" CFBundleIconFile 2>/dev/null)"; then
@@ -83,6 +106,17 @@ fi
 chmod -Rf go-w "$MOUNT" || true
 sync
 hdiutil detach -quiet "$MOUNT"
+MOUNT=""
+
+echo "› restoring Finder layout"
+MOUNT="$WORK/mount"
+mkdir -p "$MOUNT"
+hdiutil attach -quiet -readwrite -noverify -noautoopen -nobrowse -mountpoint "$MOUNT" "$WORK/rw.dmg"
+cp "$WORK/DS_Store" "$MOUNT/.DS_Store"
+has_background || { echo "error: could not restore the background picture" >&2; exit 1; }
+sync
+hdiutil detach -quiet "$MOUNT"
+MOUNT=""
 
 echo "› compressing"
 mkdir -p "$OUT_DIR"
