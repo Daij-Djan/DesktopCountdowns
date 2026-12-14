@@ -9,8 +9,8 @@ The original app is using UIKit while the rwrite aims to use a SwiftUI multi-pla
 At the time of writing (2/3/2025) this allows the app to cover _every_ apple platform currently available with a single cofebase.
 
 - macos via AppKit
-![Screenshot of mac app](https://github.com/Daij-Djan/DesktopCountdowns/raw/main/README-Files/mac.jpg)
-![Screenshot of mac app + settings](https://github.com/Daij-Djan/DesktopCountdowns/raw/main/README-Files/mac+settings.jpg)
+![Screenshot of mac app](https://github.com/Daij-Djan/DesktopCountdowns/raw/main/README-Files/mac+light.jpg)
+![Screenshot of mac app](https://github.com/Daij-Djan/DesktopCountdowns/raw/main/README-Files/mac+dark.jpg)
 ![Screenshot of mac widget (light)](https://github.com/Daij-Djan/DesktopCountdowns/raw/main/README-Files/mac+widget_light.jpg)
 ![Screenshot of mac widget (dark)](https://github.com/Daij-Djan/DesktopCountdowns/raw/main/README-Files/mac+widget_dark.jpg)
 ![Screenshot of mac widget (dimmed)](https://github.com/Daij-Djan/DesktopCountdowns/raw/main/README-Files/mac+widget_dimmed.jpg)
